@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Minhas contas</title>
+<meta name="description" content="Organize suas contas, seu saldo e seus gastos. Funciona sem internet.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<meta name="apple-mobile-web-app-title" content="Contas">
+<meta name="theme-color" content="#f2f2f6" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme:dark)">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="estilo.css">
+<script>try{const m=localStorage.getItem("fin-modo");if(m==="claro"||m==="escuro")document.documentElement.dataset.modo=m}catch{}</script>
+</head>
+<body>
+<div id="abre" aria-hidden="true"><div><svg viewBox="0 0 120 120"><rect x="6" y="6" width="108" height="108" rx="28"/><path pathLength="1" d="M26 80C40 80 42 56 56 60S72 74 92 40"/><circle cx="92" cy="40" r="9"/></svg><b>Minhas contas</b></div></div>
+<main id="tela"></main>
+<nav id="abas" aria-label="Seções"></nav>
+<dialog id="folha" aria-labelledby="ft"></dialog>
+<div id="aviso" role="status" hidden></div>
+<p id="pronto" role="status" hidden></p>
+<script src="offline.js"></script>
+<script src="calculo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
