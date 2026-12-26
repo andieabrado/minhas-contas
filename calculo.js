@@ -117,6 +117,101 @@ const Calc = (() => {
     return { valor: valor < 1e11 ? valor : 0, desc: d, data, via: ent ? '' : via, ent, cat: ent ? 'renda' : adivinha(T, d) };
   }
 
+  // ---------- Extrato do banco (OFX ou CSV)
+  const longe = (a, b) => Math.abs(new Date(a + 'T12:00') - new Date(b + 'T12:00')) / 864e5;
+  const marca = s => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0; } return a.toString(36) + b.toString(36); };
+  function centavos(t) {
+    t = String(t ?? '').replace(/[−–]/g, '-').trim(); const neg = /^-|-$|^\(|\bD$/i.test(t.replace(/^R\$\s*/i, '')), n = t.replace(/[^\d.,]/g, ''); if (!/\d/.test(n)) return null;
+    const m = n.match(/[.,](\d{1,2})$/), v = m ? +n.slice(0, m.index).replace(/\D/g, '') * 100 + +m[1].padEnd(2, '0') : +n.replace(/\D/g, '') * 100; return neg ? -v : v;
+  }
+  function dataDe(t) {
+    t = String(t ?? '').trim(); let m = t.match(/^(\d{4})-?(\d\d)-?(\d\d)/), a, b, c; if (m) [, a, b, c] = m; else if ((m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d\d)\b/))) { [, c, b, a] = m; if (a.length === 2) a = '20' + a; } else return '';
+    return +b >= 1 && +b <= 12 && +c >= 1 && +c <= dias(a + '-' + p2(+b)) ? a + '-' + p2(+b) + '-' + p2(+c) : '';
+  }
+  const enxuga = t => { t = String(t || '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().replace(/^(compra (?:no|com|de) (?:d[eé]bito|cart[aã]o|cr[eé]dito)(?: via nupay)?|transfer[eê]ncia (?:enviada|recebida)(?: pelo pix)?|pagamento de boleto efetuado|pix (?:enviado|recebido|transf)|pagamento efetuado)\s*[-:]\s*/i, ''); const p = t.split(' - '); return (p.length > 2 ? p[0] : t).slice(0, 60); };
+  function linhasCsv(txt, s) { const r = []; let l = [], c = '', q = false; for (let i = 0; i < txt.length; i++) { const x = txt[i]; if (q) { if (x === '"') { if (txt[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; } else if (x === '"') q = true; else if (x === s) { l.push(c); c = ''; } else if (x === '\n') { l.push(c); r.push(l); l = []; c = ''; } else if (x !== '\r') c += x; } if (c || l.length) { l.push(c); r.push(l); } return r; }
+  // devolve { itens: [{ id, data, desc, valor, ent }], cartao }, ou null se não entender o arquivo
+  function extrato(txt) {
+    const cru = []; let cc = false;
+    if (/<OFX>|OFXHEADER/i.test(txt)) {
+      cc = /<CCSTMTRS>|<CREDITCARDMSGSRSV1>/i.test(txt);
+      for (const b of txt.split(/<STMTTRN>/i).slice(1)) { const f = n => (b.match(new RegExp('<' + n + '>([^<\\r\\n]*)', 'i')) || [])[1] || '', v = centavos(f('TRNAMT')), d = dataDe(f('DTPOSTED')); if (v && d) cru.push([d, f('MEMO') || f('NAME'), v, f('FITID')]); }
+    } else {
+      for (const s of [';', ',', '\t']) {
+        const l = linhasCsv(txt.replace(/^\ufeff/, ''), s), h = l.slice(0, 40).findIndex(x => x.some(c => /^(data|date|dt)\b/i.test(sem(c.trim()))) && x.some(c => /^(valor|amount|value|debito|credito|saida|entrada)/.test(sem(c.trim())))); if (h < 0) continue;
+        const cab = l[h].map(c => sem(c.trim())), ix = re => cab.findIndex(c => re.test(c)), iD = ix(/^(data|date|dt)\b/), iV = ix(/^(valor|amount|value)/), iT = ix(/desc|title|titulo|hist|estabelec|lancamento$|detalhe|memo/), iS = ix(/^(debito|saida)/), iE = ix(/^(credito|entrada)/);
+        for (const x of l.slice(h + 1)) { const d = dataDe(x[iD]); let v = iV >= 0 ? centavos(x[iV]) : null; if (iV < 0) { const a = centavos(x[iS]), b = centavos(x[iE]); v = a ? -Math.abs(a) : b ? Math.abs(b) : null; } if (d && v && !/^saldo\b/.test(sem(x[iT] || '').trim())) cru.push([d, x[iT] || '', v, '']); }
+        cc = cab.includes('title') && cab.includes('amount'); if (iV >= 0 && (cc || cru.length && cru.every(x => x[2] > 0))) cru.forEach(x => { x[2] = -x[2]; }); break;
+      }
+    }
+    if (!cru.length) return null; const vez = {};
+    return { cartao: cc, itens: cru.map(([d, t, v, f]) => { const k = f ? 'f' + f + d + v : d + v + sem(t), n = vez[k] = (vez[k] || 0) + 1; return { id: 'x-' + marca(k + '#' + n), data: d, desc: enxuga(t), cru: String(t).slice(0, 120), valor: Math.abs(v), ent: v > 0 ? 1 : 0 }; }).sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : 0) };
+  }
+  // compara o extrato com o que já existe: ja = repetido, conta = paga uma conta cadastrada, fora = não é gasto, novo
+  function confere(T, itens, via) {
+    const usados = new Set(), movs = Object.values(T.movs).filter(x => !x.pula), pagas = new Set(), nome = (a, b) => { a = sem(a); b = sem(b); return a.length > 2 && b.length > 2 && (a.includes(b) || b.includes(a)); };
+    return itens.map(i => {
+      const r = { ...i, st: 'novo', cat: i.ent ? 'renda' : adivinha(T, i.desc) || 'outros' }, t = sem(i.cru || i.desc);
+      const par = T.movs[i.id] || movs.filter(x => !usados.has(x.id) && !x.id.startsWith('x-') && x.valor === i.valor && !!x.ent === !!i.ent && longe(x.data, i.data) <= 3 && (x.rec || (cartao(T, x.via)?.id || '') === via)).sort((a, b) => longe(a.data, i.data) - longe(b.data, i.data))[0];
+      if (par && !usados.has(par.id)) { usados.add(par.id); return { ...r, st: 'ja' }; }
+      if (/fatura|pagamento recebido|pagto cartao|pag(amento|to)? (de |do )?cartao/.test(t)) {
+        const cs = Object.values(T.contas).filter(c => c.tipo === 'cartao'), m = i.data.slice(0, 7);
+        if (!via && !i.ent && cs.length === 1 && !pago(T, cs[0], m) && !pagas.has(cs[0].id + m)) { pagas.add(cs[0].id + m); return { ...r, st: 'conta', rid: cs[0].id, comp: m }; } return { ...r, st: 'fora' };
+      }
+      if (/aplicacao|resgate|\brdb\b|\bcdb\b|poupanca|dinheiro guardado/.test(t)) return { ...r, st: 'fora' };
+      for (const c of Object.values(T.contas)) {
+        if (c.tipo === 'cartao' || !!i.ent !== (c.tipo === 'renda')) continue; const noC = cartao(T, c.via)?.id || ''; if (noC !== via) continue;
+        for (const m of [i.data.slice(0, 7), soma(i.data.slice(0, 7), 1), soma(i.data.slice(0, 7), -1)]) {
+          if (!ocorre(c, m) || pago(T, c, m) || pagas.has(c.id + m)) continue; const dd = longe(data(m, c.dia), i.data), v = esperado(T, c, m), n = nome(c.nome, i.desc);
+          if (dd > 12 || !(n && Math.abs(v - i.valor) <= Math.max(v * (c.tipo === 'variavel' ? 1 : .3), 500) || c.tipo !== 'variavel' && v === i.valor && dd <= 5)) continue;
+          pagas.add(c.id + m); return noC ? { ...r, st: 'ja' } : { ...r, st: 'conta', rid: c.id, comp: m };
+        }
+      }
+      return r;
+    });
+  }
+
+  // ---------- Cobranças para conferir e assinaturas não cadastradas
+  function suspeitas(T, h) {
+    const l = Object.values(T.movs).filter(x => !x.rec && !x.ent && x.desc && x.data <= h && longe(x.data, h) <= 200).sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : a.ts - b.ts), r = [];
+    l.forEach((x, i) => {
+      if (longe(x.data, h) > 45 || T.ajustes['ok-' + x.id]) return; const q = sem(x.desc), iguais = l.filter(y => sem(y.desc) === q);
+      if (x.valor >= 500 && iguais.filter(y => y.valor === x.valor && longe(y.data, h) <= 60).length < 3) { const y = l.slice(0, i).reverse().find(y => sem(y.desc) === q && y.valor === x.valor && longe(y.data, x.data) <= 2); if (y) return r.push({ k: 'dupla', x, y }); }
+      const a = iguais.filter(y => y.data < x.data).map(y => y.valor).sort((a, b) => a - b); if (a.length >= 3) { const med = a[a.length >> 1]; if (x.valor >= med * 2.5 && x.valor - med >= 3000) r.push({ k: 'estranho', x, med }); }
+    });
+    return r.reverse();
+  }
+  function novasAss(T, h) {
+    const g = {}, m = h.slice(0, 7), nomes = Object.values(T.contas).map(c => sem(c.nome)); for (const x of Object.values(T.movs)) if (!x.rec && !x.ent && x.desc && x.data <= h && mi(m) - mi(x.data.slice(0, 7)) < 5) (g[sem(x.desc)] ||= []).push(x);
+    return Object.entries(g).filter(([q, l]) => { if (T.ajustes['ok-a-' + marca(q)] || nomes.some(n => n && (n.includes(q) || q.includes(n)))) return false; l.sort((a, b) => a.data < b.data ? -1 : 1); const ms_ = new Set(l.map(x => x.data.slice(0, 7))), u = l.at(-1), ds = l.map(x => +x.data.slice(8)), vs = l.map(x => x.valor); return ms_.size === l.length && l.length >= (adivinha({ movs: {} }, u.desc) === 'assinaturas' ? 2 : 3) && mi(u.data.slice(0, 7)) - mi(l[0].data.slice(0, 7)) === l.length - 1 && mi(m) - mi(u.data.slice(0, 7)) < 2 && Math.max(...ds) - Math.min(...ds) <= 4 && Math.max(...vs) <= Math.min(...vs) * 1.1; }).map(([q, l]) => ({ q, id: 'ok-a-' + marca(q), x: l.at(-1), n: l.length }));
+  }
+
+  // ---------- Metas, patrimônio e fechamento do mês
+  const lista = (T, p) => Object.values(T.ajustes).filter(a => a.id.startsWith(p)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  function patrimonio(T, h) {
+    const metas = lista(T, 'meta-'), itens = lista(T, 'pat-'), s = saldo(T, h) || 0, tem = itens.filter(x => x.tipo !== 'divida').reduce((a, x) => a + x.v, 0), deve = itens.filter(x => x.tipo === 'divida').reduce((a, x) => a + x.v, 0), g = metas.reduce((a, x) => a + x.v, 0);
+    return { metas, itens, saldo: s, guardado: g, tem, deve, tot: s + g + tem - deve };
+  }
+  // quanto guardar por mês para chegar na data
+  const porMes = (a, h) => { const f = Math.max(0, a.alvo - a.v); if (!f || !a.ate) return 0; return Math.ceil(f / Math.max(1, mi(a.ate) - mi(h.slice(0, 7)))); };
+  function fechamento(T, m) {
+    const l = Object.values(T.movs).filter(x => !x.rec && !x.ent && x.data.slice(0, 7) === m); if (l.length < 3) return null;
+    const Q = consumo(T, m), A = consumo(T, soma(m, -1)), top = Object.entries(Q.cats).sort((a, b) => b[1] - a[1])[0], R = resumo(T, m), tinha = Object.values(T.movs).some(x => !x.rec && !x.ent && x.data.slice(0, 7) === soma(m, -1));
+    return { m, tot: Q.tot, ant: tinha ? A.tot : null, top, maior: [...l].sort((a, b) => b.valor - a.valor)[0], sem: dias(m) - new Set(l.map(x => x.data)).size, n: l.length, ent: R.ent, sobra: R.ent - Q.tot };
+  }
+
+  // ---------- Lembretes: arquivo de calendário com aviso na véspera
+  function agenda(T, h, texto) {
+    const e = t => String(t).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, ' '), c = d => d.replace(/-/g, ''), l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Minhas contas//PT-BR', 'CALSCALE:GREGORIAN'], m = h.slice(0, 7); let n = 0;
+    for (const r of Object.values(T.contas)) {
+      if (r.tipo === 'renda' || cartao(T, r.via) || fim(r) && fim(r) < m) continue; let k = m; while (!ocorre(r, k) || data(k, r.dia) < h) { k = soma(k, 1); if (mi(k) - mi(m) > 13) break; } if (!ocorre(r, k)) continue;
+      const d = data(k, r.dia), prox = new Date(d + 'T12:00'); prox.setDate(prox.getDate() + 1); n++;
+      l.push('BEGIN:VEVENT', 'UID:' + r.id + '@minhas-contas', 'DTSTAMP:' + c(h) + 'T120000Z', 'DTSTART;VALUE=DATE:' + c(d), 'DTEND;VALUE=DATE:' + c(hoje(prox)), 'RRULE:FREQ=MONTHLY;INTERVAL=' + (r.cada || 1) + (r.dia > 28 ? ';BYMONTHDAY=' + Array.from({ length: r.dia - 27 }, (_, i) => 28 + i).join(',') + ';BYSETPOS=-1' : ';BYMONTHDAY=' + r.dia) + (fim(r) ? ';UNTIL=' + c(data(fim(r), 31)) : ''), 'SUMMARY:' + e('Pagar ' + (r.tipo === 'cartao' ? 'fatura ' : '') + r.nome), 'DESCRIPTION:' + e(texto(r, k)), 'TRANSP:TRANSPARENT', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + e(r.nome + ' vence amanhã'), 'TRIGGER:-PT15H', 'END:VALARM', 'END:VEVENT');
+    }
+    const dobra = s => { const u = [...s]; let o = '', b = 0; for (const x of u) { const t = new TextEncoder().encode(x).length; if (b + t > 73) { o += '\r\n '; b = 1; } o += x; b += t; } return o; };
+    return { n, txt: [...l, 'END:VCALENDAR'].map(dobra).join('\r\n') + '\r\n' };
+  }
+
   // Observações sobre os gastos. Só entra o que os dados sustentam; cada uma traz os números que a tela explica.
   function analise(T, h) {
     const m = h.slice(0, 7), dia = +h.slice(8), r = [], livres = Object.values(T.movs).filter(x => !x.rec && !x.ent && x.data <= h), soma1 = l => l.reduce((a, x) => a + x.valor, 0);
@@ -124,7 +219,7 @@ const Calc = (() => {
     // mesmo pedaço do mês (do dia 1 até hoje) contra até 3 meses anteriores que tenham lançamentos
     const ate = (k, c) => livres.filter(x => x.data.slice(0, 7) === k && +x.data.slice(8) <= dia && (!c || x.cat === c)), ant = [1, 2, 3].map(i => soma(m, -i)).filter(k => livres.some(x => x.data.slice(0, 7) === k));
     if (ant.length) for (const c of new Set(livres.filter(x => x.data.slice(0, 7) >= ant.at(-1)).map(x => x.cat))) { const v = soma1(ate(m, c)), med = Math.round(ant.reduce((a, k) => a + soma1(ate(k, c)), 0) / ant.length), d = v - med; if (Math.abs(d) >= 3000 && Math.abs(d) >= med * .25) r.push({ k: d > 0 ? 'subiu' : 'caiu', cat: c, v, med, d: Math.abs(d), n: ant.length, peso: Math.abs(d) * (d > 0 ? 1.5 : .6) }); }
-    for (const a of Object.values(T.ajustes)) if (a.id.startsWith('lim-') && a.v) { const c = a.id.slice(4), v = Q.cats[c] || 0; if (v > a.v) r.push({ k: 'limite', cat: c, v, lim: a.v, d: v - a.v, peso: (v - a.v) * 3 + 1e5 }); }
+    for (const a of Object.values(T.ajustes)) if (a.id.startsWith('lim-') && a.v) { const c = a.id.slice(4), v = Q.cats[c] || 0; if (v <= a.v && v >= a.v * .8) r.push({ k: 'quase', cat: c, v, lim: a.v, d: a.v - v, peso: 5e4 }); if (v > a.v) r.push({ k: 'limite', cat: c, v, lim: a.v, d: v - a.v, peso: (v - a.v) * 3 + 1e5 }); }
     const mes = livres.filter(x => x.data.slice(0, 7) === m), peq = mes.filter(x => x.valor <= 3000); if (peq.length >= 5) r.push({ k: 'pequenos', n: peq.length, v: soma1(peq), cat: 'outros', peso: soma1(peq) });
     if (dia >= 7 && dia < dias(m) && mes.length >= 5) r.push({ k: 'ritmo', cat: 'compras', v: soma1(mes), fim: Math.round(soma1(mes) / dia * dias(m)), pd: Math.round(soma1(mes) / dia), peso: soma1(mes) * .5 });
     const d0 = new Date(h + 'T12:00'); d0.setDate(d0.getDate() - 59); const rec = livres.filter(x => x.data >= hoje(d0)), g = {}; rec.forEach(x => { if (x.desc) { const q = g[sem(x.desc)] ||= { nome: x.desc, cat: x.cat, n: 0, v: 0 }; q.n++; q.v += x.valor; } });
@@ -143,10 +238,14 @@ const Calc = (() => {
     const v = Object.values(T.contas).filter(r => !fim(r) || fim(r) >= m); if (v.length) l.push('', 'CONTAS QUE SE REPETEM (nome; tipo; valor; dia; frequência):', ...v.map(r => `- ${limpo(r.nome)}; ${r.tipo}; ${r.tipo === 'variavel' ? 'cerca de ' + R$(esperado(T, r, m)) : r.tipo === 'cartao' ? 'fatura do mês ' + R$(itensCartao(T, r, m).reduce((a, x) => a + x.v, 0)) + ' já lançada' : R$(base(r, m))}; dia ${r.dia}; ${r.cada > 1 ? 'a cada ' + r.cada + ' meses' : 'todo mês'}${r.tipo === 'parcela' ? `; termina em ${fim(r)}` : ''}${cartao(T, r.via) ? '; no cartão ' + limpo(cartao(T, r.via).nome) : ''}`));
     l.push('', 'GASTOS POR CATEGORIA (pela data da compra; o mês atual inclui contas ainda não pagas):'); for (let i = 0; i < 4; i++) { const k = soma(m, -i), q = consumo(T, k), c = Object.entries(q.cats).filter(x => x[1]).sort((a, b) => b[1] - a[1]); if (c.length) l.push(`${k}${i ? '' : ' (mês atual, até agora ' + R$(q.tot - q.vir) + ')'}: total ${R$(q.tot)}; ` + c.map(([x, y]) => limpo(nomeCat(x)) + ' ' + R$(y)).join(', ') + '; entrou ' + R$(resumo(T, k).ent)); }
     const lim = Object.values(T.ajustes).filter(a => a.id.startsWith('lim-') && a.v); if (lim.length) l.push('', 'LIMITES MENSAIS: ' + lim.map(a => limpo(nomeCat(a.id.slice(4))) + ' ' + R$(a.v)).join(', '));
+    const Z = patrimonio(T, h); if (Z.metas.length) l.push('', 'METAS (nome; guardado; alvo; até):', ...Z.metas.map(a => `- ${limpo(a.nome)}; ${R$(a.v)}; ${R$(a.alvo)}; ${a.ate || 'sem data'}${porMes(a, h) ? '; precisa guardar ' + R$(porMes(a, h)) + ' por mês' : ''}`));
+    if (Z.itens.length) l.push('', 'O QUE TEM E O QUE DEVE, FORA DO SALDO:', ...Z.itens.map(a => `- ${limpo(a.nome)}; ${a.tipo === 'divida' ? 'dívida' : a.tipo}; ${R$(a.v)}`));
+    const nao = Object.values(T.contas).filter(c => c.uso === 'nao' && (!fim(c) || fim(c) >= m)); if (nao.length) l.push('', 'ASSINATURAS QUE A PESSOA DISSE QUE NÃO USA: ' + nao.map(c => limpo(c.nome) + ' ' + R$(Math.round(mensal(c, m))) + ' por mês').join(', '));
+    const sp = suspeitas(T, h); if (sp.length) l.push('', 'COBRANÇAS QUE O APP SUGERIU CONFERIR:', ...sp.slice(0, 6).map(o => `- ${limpo(o.x.desc)}; ${o.x.data}; ${R$(o.x.valor)}; ${o.k === 'dupla' ? 'igual a outra de ' + o.y.data : 'o normal é cerca de ' + R$(o.med)}`));
     if (A.lugares.length) l.push('', 'ONDE MAIS GASTOU NO DIA A DIA, ÚLTIMOS 60 DIAS (descrição; vezes; total):', ...A.lugares.map(x => `- ${limpo(x.nome)}; ${x.n}; ${R$(x.v)}`));
     const g = Object.values(T.movs).filter(x => !x.rec && !x.ent && x.data.slice(0, 7) === m).sort((a, b) => b.valor - a.valor).slice(0, 15); if (g.length) l.push('', 'MAIORES GASTOS DO DIA A DIA NESTE MÊS:', ...g.map(x => `- ${x.data.slice(8)}/${x.data.slice(5, 7)}; ${limpo(x.desc) || limpo(nomeCat(x.cat))}; ${limpo(nomeCat(x.cat))}; ${R$(x.valor)}${cartao(T, x.via) ? '; cartão' : ''}`));
     return l.join('\n');
   }
-  return { analise, dossie, consumo, saldo, projecao, entende, adivinha, sem, mi, ms, soma, dias, data, hoje, fim, ocorre, base, pago, ultimos, esperado, cartao, fatura, mesDe, mensal, itensCartao, resumo };
+  return { extrato, confere, suspeitas, novasAss, patrimonio, porMes, fechamento, agenda, longe, centavos, analise, dossie, consumo, saldo, projecao, entende, adivinha, sem, mi, ms, soma, dias, data, hoje, fim, ocorre, base, pago, ultimos, esperado, cartao, fatura, mesDe, mensal, itensCartao, resumo };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

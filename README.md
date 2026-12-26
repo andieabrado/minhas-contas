@@ -6,6 +6,8 @@ App para organizar o dinheiro do mês: saldo, contas, assinaturas, parcelas, car
 
 - Os dados ficam só no aparelho de quem usa. Nada é enviado a servidores, e nada pessoal fica neste repositório.
 - **Análise**: mostra para onde vai o dinheiro, com contas feitas no próprio aparelho. Para perguntar ao Claude, o app copia a pergunta com um resumo dos dados, e a pessoa decide onde colar.
+- **Extrato**: lê arquivos OFX e CSV baixados do banco, no próprio aparelho.
+- **Metas e patrimônio**, conferência de cobranças repetidas, revisão de assinaturas e lembretes para o calendário.
 - Em **Ajustes**: planilha, cópia de segurança, código para levar os dados de uma versão para outra e modo escuro.
 
 ## Para alterar
