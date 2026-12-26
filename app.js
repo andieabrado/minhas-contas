@@ -7,7 +7,7 @@ const por = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 const LISTAS = ['contas', 'movs', 'ajustes'];
 
 const CATS = [['moradia', 'Moradia'], ['casa', 'Luz, água, internet'], ['mercado', 'Mercado'], ['comer', 'Restaurante e delivery'], ['transporte', 'Transporte'], ['saude', 'Saúde'], ['assinaturas', 'Assinaturas'], ['lazer', 'Lazer'], ['compras', 'Compras'], ['educacao', 'Educação'], ['dividas', 'Dívidas e taxas'], ['outros', 'Outros']];
-const VERSAO_APP = '10';
+const VERSAO_APP = '11';
 const TIPOS = {
   assinatura: { n: 'Assinatura', pl: 'Assinaturas', ex: 'Streaming, academia, aplicativo', cat: 'assinaturas' },
   fixa: { n: 'Conta fixa', pl: 'Contas fixas', ex: 'Mesmo valor todo mês: aluguel, internet', cat: 'moradia' },
@@ -20,8 +20,8 @@ const TIPOS = {
 const PRONTOS = [['Salário', 'renda'], ['Aluguel', 'fixa', 'moradia'], ['Luz', 'variavel', 'casa'], ['Água', 'variavel', 'casa'], ['Internet', 'fixa', 'casa'], ['Celular', 'fixa', 'casa'], ['Netflix', 'assinatura'], ['Spotify', 'assinatura'], ['Academia', 'assinatura', 'saude'], ['Cartão', 'cartao'], ['IPVA', 'fixa', 'transporte', 12], ['Faxina', 'fixa', 'moradia']];
 const CADA = [[1, 'Todo mês'], [2, 'A cada 2 meses'], [3, 'A cada 3 meses'], [6, 'A cada 6 meses'], [12, 'Uma vez por ano']];
 const ABAS = [['inicio', 'Início', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['entradas', 'Entradas', 'M12 3v12M7 10l5 5 5-5M4 16v4h16v-4'], ['gastos', 'Gastos', 'M12 3a9 9 0 109 9h-9zM16 3.500A9 9 0 0120.500 8H16z'], ['contas', 'Fixos', 'M17 3l3 3-3 3M4 11V9a3 3 0 013-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 01-3 3H4']];
-const ALVO = 'M5 21V4M5 5h13l-2.500 4L18 13H5', VOLTA = 'M4 9h11a5 5 0 010 10H8M4 9l4-4M4 9l4 4', VALE = 'M4 6h16v12H4zM8 9.500v5M8 12h3M11 9.500v5M15 9.500v5';
-const SUB = ['ajustes', 'categorias', 'analise', 'planos'];   // páginas que abrem por cima de uma aba
+const VIS_LIVRO = 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14', ALVO = 'M5 21V4M5 5h13l-2.500 4L18 13H5', LIVRO = VIS_LIVRO, VOLTA = 'M4 9h11a5 5 0 010 10H8M4 9l4-4M4 9l4 4', VALE = 'M4 6h16v12H4zM8 9.500v5M8 12h3M11 9.500v5M15 9.500v5';
+const SUB = ['ajustes', 'categorias', 'analise', 'planos', 'guia'];   // páginas que abrem por cima de uma aba
 const VIS = { moradia: ['#2f7fd1', 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6'], casa: ['#dba21a', 'M13 3L5 14h6l-1 7 8-11h-6z'], mercado: ['#3fa34d', 'M3 4h2l2.500 11h10L20 7H6M9 19.500v.01M17 19.500v.01'], comer: ['#ee7f42', 'M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10M17 21v-7h-3c0-5 1-9 3-11z'], transporte: ['#16a3b8', 'M5 12l2-6h10l2 6M4 12h16v6H4zM7 18v2M17 18v2'], saude: ['#e5647c', 'M12 20s-8-5-8-11a4 4 0 018-2 4 4 0 018 2c0 6-8 11-8 11z'], assinaturas: ['#9478dc', 'M4 5h16v12H4zM10 8.500v5l4-2.500zM9 21h6'], lazer: ['#c46cc4', 'M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4zM14 7v10'], compras: ['#12a58c', 'M5 8h14l1 12H4zM9 8V7a3 3 0 016 0v1'], educacao: ['#5b6fd6', 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14'], dividas: ['#b07f60', 'M6 18L18 6M7.500 6v3M6 7.500h3M16.500 15v3M15 16.500h3'], outros: ['#7a93a3', 'M6 12h.01M12 12h.01M18 12h.01'], cartao: ['#4a6a7c', 'M3 6h18v12H3zM3 10h18M7 15h3'], renda: ['#5bab2e', 'M12 4v14M6 12l6 6 6-6'] };
 const COR = ['#5bab2e', '#e5647c', '#2f7fd1', '#3fa34d', '#9478dc', '#ee7f42'];
 // cor salva antes da paleta atual vira a equivalente de agora
@@ -170,7 +170,7 @@ const TELAS = {
     const pe = pendentes(T), tp = pe.reduce((a, p) => a + p.v, 0);
     return topo('Início') + heroi() + atalhos() + frase() + passos() +
       (f || C0.tot ? `<div class="dupla">${f ? `<button class="car" data-a="explica"><span class="m p">${f.livre < 0 ? 'Falta para o azul' : 'Dá para gastar'}</span><b class="${f.livre < 0 ? 'verm' : ''}">${brl(f.livre < 0 ? -f.livre : Math.floor(f.livre / f.rest))}</b><span class="m p">${f.livre < 0 ? 'até o fim do mês' : f.rest > 1 ? 'por dia, até dia ' + dias(MH()) : 'hoje'}</span></button>` : `<button class="car" data-a="pronto:0"><span class="m p">Dá para gastar</span><b>?</b><span class="link">Informar renda</span></button>`}${tp ? `<button class="car" data-a="aba:entradas"><span class="m p">A receber</span><b>${brl(tp)}</b><span class="m p">${pe.length === 1 ? '1 valor' : pe.length + ' valores'}, sem contar</span></button>` : `<button class="car" data-a="aba:gastos"><span class="m p">Gastos do mês</span><b>${brl(C0.tot - C0.vir)}</b><span class="m p">${C0.vir ? 'e ' + brl(C0.vir) + ' por vir' : 'até agora'}</span></button>`}</div>` : '') + vales().map(cartaoVale).join('') +
-      (pendentes_.length || rec.length ? `<section class="car"><header><h2>${pendentes_.length ? 'A pagar' : 'Para receber'}</h2><button class="link" data-a="aba:contas">Ver todas</button></header>${linhas([...rec, ...pendentes_].slice(0, 4).map(contaMes))}${pendentes_.length + rec.length > 4 ? `<p class="m p" style="margin-top:8px">E mais ${pendentes_.length + rec.length - 4}.</p>` : ''}</section>` : '') + ultimosGastos() + `<section class="car">${linhas([...(C0.tot ? [chamada()] : []), irPara('aba:planos', ALVO, 'Planejar', 'Metas, limites e patrimônio')])}</section>`;
+      (pendentes_.length || rec.length ? `<section class="car"><header><h2>${pendentes_.length ? 'A pagar' : 'Para receber'}</h2><button class="link" data-a="aba:contas">Ver todas</button></header>${linhas([...rec, ...pendentes_].slice(0, 4).map(contaMes))}${pendentes_.length + rec.length > 4 ? `<p class="m p" style="margin-top:8px">E mais ${pendentes_.length + rec.length - 4}.</p>` : ''}</section>` : '') + ultimosGastos() + `<section class="car">${linhas([...(C0.tot ? [chamada()] : []), irPara('aba:planos', ALVO, 'Planejar', 'Metas, limites e patrimônio'), irPara('aba:guia', LIVRO, 'Como usar', 'No dia, na semana e no mês')])}</section>`;
   },
   entradas() {
     const m = S.m, E = entradas(T, m), A = entradas(T, soma(m, -1)), l = Object.values(E.fontes).sort((a, b) => b.v - a.v), at = m === MH(), pe = at ? pendentes(T) : pendentes(T).filter(p => p.data.slice(0, 7) === m), fx = resumo(T, m).linhas.filter(x => x.r.tipo === 'renda' && !x.p), tp = pe.reduce((a, p) => a + p.v, 0), en = pe.filter(p => p.k === 'ent'), n = Object.keys(E.dias).length;
@@ -214,6 +214,12 @@ const TELAS = {
     return cab0 + navMes() + (ls.length ? `<section class="car"><div class="fch resumo"><span>${falta ? 'Falta pagar' : ps.length ? 'Tudo pago' : 'Nada a pagar'}</span><b>${brl(falta)}</b></div>${ps.length ? `<div class="bar" style="--k:var(--verde)"><i style="width:${falta + ja ? ja / (falta + ja) * 100 : 100}%"></i></div><p class="m p" style="margin-top:8px">${ok.length} de ${ps.length} ${ps.length === 1 ? 'paga' : 'pagas'}${falta ? '. Toque no círculo quando pagar.' : '.'}</p>` : ''}<div class="acoes"><button class="b2" data-a="nova">Adicionar</button><button class="b2" data-a="vista:cad">Editar ou excluir</button></div></section>
       ${g('Atrasadas', atr, atr.some(l => l.r.tipo !== 'renda') ? '<button class="link" data-a="todas">Já paguei todas</button>' : '')}${g(S.m === MH() ? 'Próximas' : 'Do mês', rest)}${g('Resolvidas', fei)}` : `<section class="car vazio"><h2>Nada fixo em ${nm(S.m)}</h2><p class="m">Aluguel, faxina, internet, salário: cadastre uma vez e volta sozinho todo mês.</p><button class="bt" data-a="nova">Adicionar fixo</button></section>`) + (S.m === MH() ? lembretes() : '');
   },
+  // tutorial montado na rotina: cada passo abre o lugar certo
+  guia() {
+    const k = S.gv || (T.ajustes.saldo ? 'dia' : 'comeco'), G = GUIA[k], tem = f => Object.values(T.contas).some(f), feito = { saldo: !!T.ajustes.saldo, comeco: !!T.ajustes['ini-' + MH()], 'pronto:0': tem(r => r.tipo === 'renda'), 'tipo:vale': tem(r => r.tipo === 'vale'), 'tipo:cartao': tem(r => r.tipo === 'cartao'), nova: tem(r => !['renda', 'vale', 'cartao'].includes(r.tipo)), guardar: !!T.ajustes.guardar };
+    return topoSub('Como usar') + `<div class="fic rola gt" role="group" aria-label="Parte do tutorial">${Object.entries(GUIA).map(([i, g]) => `<button data-a="gv:${i}" aria-pressed="${k === i}">${g.n}</button>`).join('')}</div>
+    <section class="car"><h2>${G.t}</h2><p class="m" style="margin-top:4px">${G.d}</p></section>${G.l.map(([t, d, a, b], i) => { const ok = k === 'comeco' && feito[a]; return `<section class="car gp"><i class="${ok ? 'ok' : ''}">${ok ? ic('M5 12l5 5L19 7') : k === 'casos' ? '?' : i + 1}</i><div><b>${t}</b><p class="m">${d}</p>${a ? `<button class="b2" data-a="${a}">${ok ? 'Conferir' : b}</button>` : ''}</div></section>`; }).join('')}${G.ex || ''}${G.prox ? `<button class="bt" data-a="gv:${G.prox}">Próximo: ${GUIA[G.prox].n.toLowerCase()}</button>` : ''}`;
+  },
   categorias() {
     const Q = consumo(T, MH());
     return topoSub('Categorias') + `<section class="car"><p class="m" style="margin-bottom:6px">Toque para mudar nome, cor ou limite, ou para excluir.</p>${linhas(cats().map(([id, n]) => { const v = T.ajustes['lim-' + id]?.v; return `<button class="li ir" data-a="limite:${esc(id)}">${tag(id)}<span class="tx"><b>${esc(n)}</b><small>${brl(Q.cats[id] || 0)} em ${nm(MH())}${v ? ', limite ' + brl(v) : ''}</small></span><span class="val">${ic(SETA)}</span></button>`; }))}<button class="bt" style="margin-top:14px" data-a="limite:nova">Nova categoria</button></section>`;
@@ -222,13 +228,52 @@ const TELAS = {
     const st = { conta: Object.keys(pend).length ? 'Salvando na sua conta…' : 'Tudo salvo na sua conta do Claude. Abre igual em outro aparelho.', abrindo: 'Conectando à sua conta…', demora: 'Ainda não consegui falar com a sua conta. O que você lançar fica neste aparelho e sobe depois.', local: 'Salvo só neste aparelho. Baixe uma cópia de vez em quando.' }[estado];
     const modo = document.documentElement.dataset.modo || 'auto', baixar = dl || !window.claude?.use;
     return topoSub('Ajustes') + `<section class="car"><header><h2>Aparência</h2></header>${seg('cor', modo, [['auto', 'Automática'], ['claro', 'Clara'], ['escuro', 'Escura']])}</section>
-    <section class="car">${linhas([irPara('aba:categorias', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', 'Categorias', 'Nomes, cores e limites')])}</section>
+    <section class="car">${linhas([irPara('aba:guia', LIVRO, 'Como usar', 'Tutorial da sua rotina'), irPara('aba:categorias', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', 'Categorias', 'Nomes, cores e limites')])}</section>
     <section class="car"><header><h2>Seus dados</h2></header><p class="m p" style="margin-bottom:4px">${erroEnvio && estado === 'conta' ? 'A última gravação na sua conta falhou. Seus dados estão neste aparelho.' : st}</p>${linhas([
       ...(baixar ? [irPara('copia', 'M12 4v11M7 10l5 5 5-5M5 20h14', 'Baixar cópia de segurança', 'Um arquivo com tudo'), irPara('csv', 'M4 5h16v14H4zM4 10h16M10 5v14', 'Baixar planilha', 'Abre no Excel e no Google Planilhas')] : []),
       irPara('abre', 'M12 16V5M7 10l5-5 5 5M5 20h14', 'Restaurar cópia', 'Volta o que estava no arquivo'), irPara('abreext', 'M4 10l8-5 8 5M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18', 'Trazer extrato do banco', 'Arquivo OFX ou CSV'), irPara('levar', 'M7 8h13l-4-4M17 16H4l4 4', 'Levar para outra versão', 'Entre o app do Claude e o do ícone')])}</section>
     <section class="car">${linhas([`<button class="li ir" data-a="zera"><i class="tag sua per" aria-hidden="true">${ic('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13')}</i><span class="tx"><b class="verm">Excluir dados</b><small>Um mês, os fixos ou tudo</small></span><span class="val">${ic(SETA)}</span></button>`])}</section>
     <section class="car"><div class="fch"><span>Versão do app</span><b>${VERSAO_APP}</b></div>${window.atualizaApp ? '<button class="b2" style="width:100%;margin-top:8px" data-a="atualiza">Buscar atualização</button>' : ''}</section>`;
   }
+};
+const exemplo = l => `<section class="car"><h2>Um mês de exemplo</h2><p class="m p" style="margin:2px 0 10px">Os números são inventados, só para mostrar a conta.</p><div class="conta">${l.map(([s, n, v, c]) => `<div class="${c || ''}"><i aria-hidden="true">${s}</i><span>${n}</span><b>R$\u00a0${v}</b></div>`).join('')}</div></section>`;
+const GUIA = {
+  comeco: { n: 'Para começar', t: 'Uma vez só', d: 'Uns 10 minutos. Depois disso, o app já sabe como é o seu mês.', prox: 'dia', l: [
+    ['Diga quanto você tem hoje', 'Some conta do banco e carteira. O iFood fica de fora, porque tem saldo próprio.', 'saldo', 'Informar saldo'],
+    ['Diga quanto tinha no dia 1º', 'É com esse valor que o app compara o fim do mês. Se começou com R$ 15.000, a missão é terminar com mais que isso.', 'comeco', 'Informar começo'],
+    ['Cadastre seu salário', 'Valor e dia em que cai. Ele volta sozinho todo mês.', 'pronto:0', 'Cadastrar salário'],
+    ['Cadastre o cartão iFood', 'Quanto a empresa coloca, em que dia, e quanto tem nele agora. A recarga entra sozinha.', 'tipo:vale', 'Cadastrar iFood'],
+    ['Cadastre seu cartão de crédito', 'Dia em que fecha e dia em que vence. As compras vão para a fatura certa.', 'tipo:cartao', 'Cadastrar cartão'],
+    ['Cadastre contas e assinaturas', 'Aluguel, faxina, academia, streaming. Tudo que se repete.', 'nova', 'Adicionar fixo'],
+    ['Escolha quanto quer que sobre', 'Pode ser R$ 1 ou R$ 1.000 a mais do que tinha no começo do mês.', 'guardar', 'Escolher']] },
+  dia: { n: 'Todo dia', t: 'Todo dia, 2 minutos', d: 'Escolha um horário fixo, como antes de dormir. O que você gastar, vale lançar na hora.', prox: 'semana', l: [
+    ['Gastou? Escreva em uma linha', 'No Início, escreva como se fosse uma mensagem: “mercado 45,90” sai do Pix ou débito. “uber 18 no cartão” vai para a fatura. “almoço 32 no vale” sai do iFood.', 'tente:mercado 45,90', 'Experimentar'],
+    ['Olhe as comissões do TikTok Shop', 'O dinheiro já está na sua conta? Lance como <b>Já caiu</b>. Só apareceu no painel? Lance como <b>Ainda vai cair</b>, para não contar com ele antes da hora. Dia sem comissão, não precisa fazer nada.', 'entrou:tiktok', 'Lançar comissão'],
+    ['Entrou monetização?', 'Fica separada das comissões, para você ver qual rende mais.', 'entrou:monet', 'Lançar monetização'],
+    ['Antes de comprar, olhe “Dá para gastar”', 'É quanto cabe por dia para o mês ainda fechar com mais do que começou. As contas que vão vencer já estão descontadas.', 'explica', 'Ver a conta']] },
+  semana: { n: 'Toda semana', t: 'Uma vez por semana, 10 minutos', d: 'Domingo é um bom dia: a semana acabou e a próxima ainda não começou.', prox: 'mes', l: [
+    ['Resolva o que está a receber', 'Em Entradas, toque em <b>Caiu</b> no que entrou e em <b>Não vai cair</b> nas comissões canceladas.', 'aba:entradas', 'Abrir Entradas'],
+    ['Confira as devoluções', 'O reembolso chegou? Toque em <b>Caiu</b>. O gasto diminui e o dinheiro volta para o lugar de onde saiu: conta, fatura ou iFood.', 'devolvi', 'Marcar devolução'],
+    ['Compare com o banco', 'Abra o app do banco e veja se o saldo bate. Se não bater, faltou lançar algo. Não achou? Corrija o saldo e siga em frente.', 'saldo', 'Corrigir saldo'],
+    ['Veja o que vence nos próximos dias', 'Marque o que já pagou.', 'aba:contas', 'Abrir Fixos'],
+    ['Veja para onde foi o dinheiro', 'A análise mostra o que subiu e as cobranças estranhas.', 'aba:analise', 'Abrir análise']] },
+  mes: { n: 'Todo mês', t: 'O mês inteiro', d: 'A missão é uma só: terminar com mais do que começou.', prox: 'casos', l: [
+    ['Dia 1º: veja como o mês fechou', 'Em Planejar aparece quanto sobrou ou faltou. O saldo da virada já vira o começo do mês novo, sozinho.', 'aba:planos', 'Abrir Planejar'],
+    ['Dia do salário: marque que recebeu', 'Toque no círculo do salário, em Fixos. A recarga do iFood você não precisa marcar.', 'aba:contas', 'Abrir Fixos'],
+    ['Quando a fatura vencer: confira e pague', 'O app já somou suas compras. Se o valor do banco for outro, digite o certo ao marcar como paga.', 'aba:contas', 'Ver fatura'],
+    ['Perto do dia 20: olhe o aviso do Início', 'Verde, está no caminho. Vermelho, ele diz quanto falta: segure gastos ou veja se o que está a receber cobre.', 'explica', 'Ver meu mês'],
+    ['Último dia: guarde uma cópia', 'Seus dados ficam só no celular. A cópia salva você se algo acontecer com ele.', 'copia', 'Baixar cópia']],
+    get ex() { return exemplo([['=', 'Começou o mês com', '15.000'], ['+', 'Salário', '4.000'], ['+', 'Comissões e monetização', '1.600'], ['−', 'Contas, fatura e gastos', '5.200'], ['=', 'Terminou com', '15.400', 'tot'], ['✓', 'A mais do que começou', '400']]); } },
+  casos: { n: 'E quando…', t: 'E quando acontece…', d: 'As situações que mais confundem, e o que fazer em cada uma.', l: [
+    ['Comprei e vou devolver', 'Lance a compra normalmente. Depois toque em Devolução e escolha a compra. Ela fica aguardando até o dinheiro voltar.', 'devolvi', 'Marcar devolução'],
+    ['Só devolveram uma parte', 'Na devolução, escolha <b>Já voltou</b> e digite só o valor que voltou. O resto continua como gasto.', 'devolvi', 'Marcar devolução'],
+    ['A comissão foi cancelada', 'Em Entradas, toque em <b>Não vai cair</b>. Como ela nunca contou no saldo, nada muda no seu mês.', 'aba:entradas', 'Abrir Entradas'],
+    ['O TikTok pagou várias de uma vez', 'Em Entradas, toque em <b>Caiu tudo</b>.', 'aba:entradas', 'Abrir Entradas'],
+    ['Comprei parcelado', 'No +, escolha <b>Parcelado</b> e diga quantas vezes. Cada parcela aparece no mês certo.', 'novo:parc', 'Lançar parcelado'],
+    ['Comprei no cartão de crédito', 'Aparece em Gastos na hora, mas só sai do saldo quando a fatura vence. Por isso, olhe também quanto a próxima fatura já tem.', 'explica', 'Ver a conta'],
+    ['Quero guardar para um objetivo', 'Crie uma meta. Dinheiro guardado não conta como gasto nem como perda no mês.', 'aba:planos', 'Abrir Planejar'],
+    ['Lancei errado', 'Toque no lançamento para mudar ou excluir. Logo depois de salvar, dá para tocar em Desfazer.', 'lista', 'Ver lançamentos'],
+    ['Fiquei dias sem lançar', 'Não precisa refazer tudo. Corrija o saldo com o valor do banco, lance o que lembrar de maior e recomece.', 'saldo', 'Corrigir saldo']] }
 };
 // O que há dentro de uma categoria, lado a lado e na mesma cor
 function itensCat(Q, c, v) {
@@ -279,7 +324,7 @@ const frase = () => `<form class="escreve" id="escreve"><input id="frase" autoco
 function passos() {
   const v = Object.values(T.contas), mv = Object.values(T.movs), p = [['saldo', 'Diga quanto você tem hoje', !!T.ajustes.saldo], ['comeco', 'Diga quanto tinha no dia 1º', !!T.ajustes.saldo && azul(T, H()).dito || fechados(T, H(), 1).length > 0], ['pronto:0', 'Cadastre seu salário', v.some(r => r.tipo === 'renda')], ['tipo:vale', 'Cadastre o cartão iFood', v.some(r => r.tipo === 'vale')], ['nova', 'Adicione uma conta que se repete', v.some(r => !['renda', 'vale'].includes(r.tipo))], ['entrou:tiktok', 'Lance uma comissão', mv.some(x => x.ent && !x.rec && !x.reem)], ['gasto', 'Lance seu primeiro gasto', mv.some(x => !x.rec && !x.ent)]], ok = p.filter(x => x[2]).length, n = p.length;
   if (ok === n || T.ajustes['ok-passos']) return ''; if (estado === 'demora' && !ok) return '<section class="car"><p class="m">Ainda não consegui falar com a sua conta. Se você já usou o app antes, seus dados aparecem assim que a conexão voltar.</p></section>';
-  return `<section class="car passos"><header><h2>${ok ? 'Complete seu app' : 'Comece por aqui'}</h2><span class="m p">${ok} de ${n}</span></header><div class="bar" style="margin:0 0 6px"><i style="width:${ok / n * 100}%"></i></div>${p.map((x, i) => [...x, i]).filter(x => !x[2] && (x[0] !== 'comeco' || T.ajustes.saldo)).slice(0, 3).map(([a, t, , i]) => `<button data-a="${a}"><i>${i + 1}</i><b>${t}</b>${ic('M9 5l7 7-7 7')}</button>`).join('')}${ok ? '<button class="link" data-a="certo:ok-passos">Não mostrar mais</button>' : ''}</section>`;
+  return `<section class="car passos"><header><h2>${ok ? 'Complete seu app' : 'Comece por aqui'}</h2><span class="m p">${ok} de ${n}</span></header><div class="bar" style="margin:0 0 6px"><i style="width:${ok / n * 100}%"></i></div>${p.map((x, i) => [...x, i]).filter(x => !x[2] && (x[0] !== 'comeco' || T.ajustes.saldo)).slice(0, 3).map(([a, t, , i]) => `<button data-a="${a}"><i>${i + 1}</i><b>${t}</b>${ic('M9 5l7 7-7 7')}</button>`).join('')}<div class="fch p"><button class="link" data-a="aba:guia">Ver como usar</button>${ok ? '<button class="link" data-a="certo:ok-passos">Não mostrar mais</button>' : ''}</div></section>`;
 }
 function contaMes({ r, p, v, data: d, itens }) {
   const h = H(), ent = r.tipo === 'renda', atr = !p && d < h, df = Math.round((new Date(d + 'T12:00') - new Date(h + 'T12:00')) / 864e5);
@@ -666,7 +711,9 @@ const AC = {
   },
   traz: async () => { let j; try { j = await desempacota($('#cod').value); } catch { return avisa('Código incompleto. Copie de novo na outra versão e cole inteiro.'); } fecha(); restaura(j); },
   gasto: () => folha(novoGasto(), '#f-valor'),
-  entrou: k => folha({ ...novoGasto(), via: '', ent: 1, esp: 0, fon: k || (fontes().find(f => f[0] === 'outras') || fontes()[0] || ['outras'])[0] }, '#f-valor'),
+  gv: k => { S.gv = k; render(true); $(`[data-a="gv:${k}"]`)?.focus({ preventScroll: true }); const b = $(`.rola [data-a="gv:${k}"]`); if (b) b.parentNode.scrollLeft = b.offsetLeft - 60; },
+  tente: t => { AC.aba('inicio'); S.frase = t; const e = $('#frase'); e.value = t; e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'center' }); avisa('Agora toque na seta para lançar, ou apague para sair.'); },
+  entrou: k => folha({ ...novoGasto(), via: '', ent: 1, esp: 0, fon: fontes().some(f => f[0] === k) && k || (fontes().find(f => f[0] === 'outras') || fontes()[0] || ['outras'])[0] }, '#f-valor'),
   fesp: v => { S.f.esp = +v; folha(S.f); $(`[data-a="fesp:${v}"]`).focus({ preventScroll: true }); }, ffon: k => { S.f.fon = k; folha(S.f); $(`[data-a="ffon:${k}"]`).focus({ preventScroll: true }); },
   caiu: id => { const x = T.movs[id], c = !x.ent && meio(x.via); if (x.ent) { const { esp, ...y } = x; salva([['movs', id, { ...y, data: H(), ts: Date.now() }]], `${x.desc || nf_(fonteDe(x))}: entrou no saldo.`); } else salva([['movs', 'r-' + id, reembolso(x, x.dev, H())]], c ? `Voltou no ${c.nome}.` : 'Reembolso entrou no saldo.'); },
   naocaiu: id => { const { esp, ...x } = T.movs[id]; salva([['movs', id, { ...x, pula: 1 }]], 'Certo, não conta mais.'); },
