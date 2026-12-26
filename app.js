@@ -7,7 +7,7 @@ const por = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 const LISTAS = ['contas', 'movs', 'ajustes'];
 
 const CATS = [['moradia', 'Moradia'], ['casa', 'Luz, água, internet'], ['mercado', 'Mercado'], ['comer', 'Restaurante e delivery'], ['transporte', 'Transporte'], ['saude', 'Saúde'], ['assinaturas', 'Assinaturas'], ['lazer', 'Lazer'], ['compras', 'Compras'], ['educacao', 'Educação'], ['dividas', 'Dívidas e taxas'], ['outros', 'Outros']];
-const VERSAO_APP = '8';
+const VERSAO_APP = '9';
 const TIPOS = {
   assinatura: { n: 'Assinatura', pl: 'Assinaturas', ex: 'Streaming, academia, aplicativo', cat: 'assinaturas' },
   fixa: { n: 'Conta fixa', pl: 'Contas fixas', ex: 'Mesmo valor todo mês: aluguel, internet', cat: 'moradia' },

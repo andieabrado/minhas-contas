@@ -120,10 +120,6 @@ dialog .fixo{margin-top:10px}
 /* vidro e água: fundo de céu, superfícies translúcidas, brilho fino na borda de cima */
 body{background:var(--bg)}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
-radial-gradient(circle at 34% 28%,light-dark(#fff,#d8f8ff12) 0 5%,transparent 16%) 84% 13%/74px 74px no-repeat,
-radial-gradient(circle,transparent 58%,light-dark(#ffffffb3,#9fe8ff14) 67%,transparent 71%) 84% 13%/74px 74px no-repeat,
-radial-gradient(circle,transparent 58%,light-dark(#ffffff99,#9fe8ff17) 67%,transparent 71%) 7% 56%/120px 120px no-repeat,
-radial-gradient(circle,transparent 58%,light-dark(#ffffffa6,#b9f5a81c) 67%,transparent 71%) 92% 80%/46px 46px no-repeat,
 radial-gradient(90% 46% at 88% 2%,light-dark(#fff,#1aa6cf38),transparent 70%),
 radial-gradient(90% 42% at 0% 42%,light-dark(#8fe0f2b3,#0e8fa84d),transparent 72%),
 radial-gradient(110% 42% at 80% 104%,light-dark(#b5e88acc,#4d9a3a59),transparent 72%),
@@ -156,7 +152,7 @@ option{background:light-dark(#fff,#08303e);color:var(--ink)}
 dialog{background:linear-gradient(180deg,var(--folha),light-dark(#e4f7f4e6,#073039ee));-webkit-backdrop-filter:blur(30px) saturate(1.5);backdrop-filter:blur(30px) saturate(1.5);box-shadow:inset 0 1px 0 var(--luz)}dialog::backdrop{background:light-dark(#04364a57,#000a)}
 .fixo{background:var(--pe)}
 #aviso{background:light-dark(#063447e6,#e6f8fdeb);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 #ffffff40,0 8px 24px #0003}#aviso button{color:light-dark(#8be4fb,#05668a)}
-#abre{background:linear-gradient(180deg,light-dark(#8fd8f3,#04283a),light-dark(#c8f0f0,#05414c) 55%,light-dark(#cdefb8,#0b3d2c));color:light-dark(#05445c,#effafd)}#abre svg{stroke:var(--linha)}#abre rect{fill:light-dark(#ffffffb3,#bff0ff24);stroke:light-dark(#fff,#c9f3ff40);stroke-width:2}#abre circle{fill:#5bab2e}
+#abre{background:linear-gradient(180deg,light-dark(#8fd8f3,#04283a),light-dark(#c8f0f0,#05414c) 55%,light-dark(#cdefb8,#0b3d2c));color:light-dark(#05445c,#effafd)}#abre svg{width:150px;height:150px;overflow:visible;margin-bottom:10px}#abre path,#abre circle{stroke:none}#abre .has{stroke:#3b9a2a;stroke-width:4.5}#abre .cif{stroke:#7d4700;stroke-width:4.5}#abre .cif,#abre .fol,#abre .moe{stroke-dasharray:none;animation:none}#abre .fol{transform-box:view-box;transform-origin:60px 36px;animation:pula .4s .34s var(--mola) backwards}#abre .fol+.fol{animation-delay:.42s}#abre .moe{animation:none;fill:url(#amo);stroke:#fff9;stroke-width:1.5}
 :focus-visible{outline-color:light-dark(#05445c,#ffd76a)}
 .cal button:not([aria-pressed=true]){background:color-mix(in srgb,var(--cheio) calc(var(--f,0%)*.6),var(--car2))}.cal button.forte:not([aria-pressed=true]){color:var(--ink)}
 @media(prefers-reduced-transparency:reduce){:root{--car:light-dark(#fff,#0b3543);--folha:light-dark(#fff,#08303e)}#abas{background:var(--bg)}}
