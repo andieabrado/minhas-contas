@@ -65,12 +65,15 @@ const Calc = (() => {
 
   // Quanto a pessoa gastou no mês, pela data da compra (cartão incluído). Contas ainda não pagas entram como previstas.
   function consumo(T, m) {
-    const R = { tot: 0, vir: 0, cats: {} }, por = (c, v, vir) => { R.tot += v; if (vir) R.vir += v; R.cats[c] = (R.cats[c] || 0) + v; };
-    for (const l of resumo(T, m).linhas) { if (l.r.tipo === 'renda' || l.p?.pula) continue; if (l.itens) { if (l.v > l.lanc) por('cartao', l.v - l.lanc, !l.p); } else por(l.r.cat, l.v, !l.p); }
-    for (const r of Object.values(T.contas)) if (cartao(T, r.via) && r.tipo !== 'renda' && r.tipo !== 'cartao' && ocorre(r, m)) por(r.cat, base(r, m), data(m, r.dia) > hoje());
-    for (const x of Object.values(T.movs)) if (!x.ent && !x.pula && (x.rec ? !T.contas[x.rec] && x.comp === m : x.data.slice(0, 7) === m)) por(x.cat, x.valor);
+    // itens: o que compõe cada categoria, uma entrada por conta (pelo id) ou por descrição de gasto avulso
+    const R = { tot: 0, vir: 0, cats: {}, itens: {} }, por = (c, v, vir, k, nome, conta) => { R.tot += v; if (vir) R.vir += v; R.cats[c] = (R.cats[c] || 0) + v; const i = (R.itens[c] ||= {})[k] ||= { k, nome, conta, v: 0, vir: 0, n: 0 }; i.v += v; i.n++; if (vir) i.vir += v; };
+    for (const l of resumo(T, m).linhas) { if (l.r.tipo === 'renda' || l.p?.pula) continue; if (l.itens) { if (l.v > l.lanc) por('cartao', l.v - l.lanc, !l.p, 'c:' + l.r.id, l.r.nome, l.r.id); } else por(l.r.cat, l.v, !l.p, 'c:' + l.r.id, l.r.nome, l.r.id); }
+    for (const r of Object.values(T.contas)) if (cartao(T, r.via) && r.tipo !== 'renda' && r.tipo !== 'cartao' && ocorre(r, m)) por(r.cat, base(r, m), data(m, r.dia) > hoje(), 'c:' + r.id, r.nome, r.id);
+    for (const x of Object.values(T.movs)) if (!x.ent && !x.pula && (x.rec ? !T.contas[x.rec] && x.comp === m : x.data.slice(0, 7) === m)) por(x.cat, x.valor, 0, chave(x), (x.desc || '').trim(), '');
     return R;
   }
+  const chave = x => 'd:' + sem((x.desc || '').trim());
+  const itensDe = (Q, c) => Object.values(Q.itens[c] || {}).filter(i => i.v > 0).sort((a, b) => b.v - a.v);
 
   // Saldo: o valor que a pessoa informou, mais e menos o que mexeu no dinheiro depois disso
   const depois = (s, x) => x.data > s.data || x.data === s.data && x.ts > s.ts;
@@ -90,7 +93,7 @@ const Calc = (() => {
   }
 
   // "mercado 45,90 ontem no cartão" vira lançamento
-  const PAL = [['mercado', 'mercado|supermercado|feira|acougue|hortifruti|padaria|atacad|sacolao'], ['comer', 'ifood|pizza|lanche|almoco|jantar|restaurante|delivery|cafe|hamburguer|burger|sorvete|bar|acai|cerveja|marmita|sushi'], ['transporte', 'uber|99|taxi|onibus|metro|gasolina|combustivel|estacionamento|pedagio|passagem|posto|etanol|oficina'], ['saude', 'farmacia|remedio|medico|dentista|consulta|exame|drogaria|academia|psicolog|terapia'], ['lazer', 'cinema|show|ingresso|viagem|festa|jogo|teatro|passeio|hotel'], ['compras', 'roupa|sapato|tenis|shopee|amazon|shein|presente|loja|mercado livre|magalu|celular novo'], ['educacao', 'curso|livro|faculdade|escola|material|mensalidade'], ['casa', 'luz|agua|internet|gas|energia'], ['moradia', 'aluguel|condominio|movel|reforma'], ['dividas', 'juros|multa|imposto|taxa|emprestimo'], ['assinaturas', 'netflix|spotify|assinatura|streaming|disney|hbo']];
+  const PAL = [['mercado', 'mercado|supermercado|feira|acougue|hortifruti|padaria|atacad|sacolao'], ['comer', 'ifood|pizza|lanche|almoco|jantar|restaurante|delivery|cafe|hamburguer|burger|sorvete|bar|acai|cerveja|marmita|sushi'], ['transporte', 'uber|99|taxi|onibus|metro|gasolina|combustivel|estacionamento|pedagio|passagem|posto|etanol|oficina'], ['saude', 'farmacia|remedio|medico|dentista|consulta|exame|drogaria|academia|smart fit|smartfit|wellhub|gympass|totalpass|crossfit|pilates|musculacao|psicolog|terapia|plano de saude'], ['lazer', 'cinema|show|ingresso|viagem|festa|jogo|teatro|passeio|hotel'], ['compras', 'roupa|sapato|tenis|shopee|amazon|shein|presente|loja|mercado livre|magalu|celular novo'], ['educacao', 'curso|livro|faculdade|escola|material|mensalidade'], ['casa', 'luz|agua|internet|gas|energia'], ['moradia', 'aluguel|condominio|iptu|faxina|faxineir|diarista|movel|reforma'], ['dividas', 'juros|multa|imposto|taxa|emprestimo'], ['assinaturas', 'netflix|spotify|assinatura|streaming|disney|hbo']];
   const sem = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function adivinha(T, desc) {
     const q = sem(desc.trim()); if (!q) return '';
@@ -235,8 +238,9 @@ const Calc = (() => {
     const R$ = c => (c < 0 ? '-' : '') + 'R$ ' + (Math.abs(c) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'), m = h.slice(0, 7), s = saldo(T, h), l = [], A = analise(T, h), limpo = t => String(t || '').replace(/[\r\n<>]/g, ' ').slice(0, 60);
     l.push('Data de hoje: ' + h.split('-').reverse().join('/')); if (s !== null) { l.push('Saldo hoje: ' + R$(s)); for (const [n, i] of [['fim deste mês', 0], ['fim do 3º mês', 2], ['fim do 6º mês', 5]]) { const J = projecao(T, h, data(soma(m, i), 31)); l.push(`Saldo previsto no ${n}, contando só contas cadastradas: ${R$(J.fim)}${J.neg ? ' (fica negativo em ' + J.neg.d.split('-').reverse().join('/') + ')' : ''}`); } }
     if (T.ajustes.guardar?.v) l.push('Quer guardar por mês: ' + R$(T.ajustes.guardar.v));
-    const v = Object.values(T.contas).filter(r => !fim(r) || fim(r) >= m); if (v.length) l.push('', 'CONTAS QUE SE REPETEM (nome; tipo; valor; dia; frequência):', ...v.map(r => `- ${limpo(r.nome)}; ${r.tipo}; ${r.tipo === 'variavel' ? 'cerca de ' + R$(esperado(T, r, m)) : r.tipo === 'cartao' ? 'fatura do mês ' + R$(itensCartao(T, r, m).reduce((a, x) => a + x.v, 0)) + ' já lançada' : R$(base(r, m))}; dia ${r.dia}; ${r.cada > 1 ? 'a cada ' + r.cada + ' meses' : 'todo mês'}${r.tipo === 'parcela' ? `; termina em ${fim(r)}` : ''}${cartao(T, r.via) ? '; no cartão ' + limpo(cartao(T, r.via).nome) : ''}`));
+    const v = Object.values(T.contas).filter(r => !fim(r) || fim(r) >= m); if (v.length) l.push('', 'CONTAS QUE SE REPETEM (nome; tipo; categoria; valor; dia; frequência):', ...v.map(r => `- ${limpo(r.nome)}; ${r.tipo}; categoria ${limpo(nomeCat(r.cat))}; ${r.tipo === 'variavel' ? 'cerca de ' + R$(esperado(T, r, m)) : r.tipo === 'cartao' ? 'fatura do mês ' + R$(itensCartao(T, r, m).reduce((a, x) => a + x.v, 0)) + ' já lançada' : R$(base(r, m))}; dia ${r.dia}; ${r.cada > 1 ? 'a cada ' + r.cada + ' meses' : 'todo mês'}${r.tipo === 'parcela' ? `; termina em ${fim(r)}` : ''}${cartao(T, r.via) ? '; no cartão ' + limpo(cartao(T, r.via).nome) : ''}`));
     l.push('', 'GASTOS POR CATEGORIA (pela data da compra; o mês atual inclui contas ainda não pagas):'); for (let i = 0; i < 4; i++) { const k = soma(m, -i), q = consumo(T, k), c = Object.entries(q.cats).filter(x => x[1]).sort((a, b) => b[1] - a[1]); if (c.length) l.push(`${k}${i ? '' : ' (mês atual, até agora ' + R$(q.tot - q.vir) + ')'}: total ${R$(q.tot)}; ` + c.map(([x, y]) => limpo(nomeCat(x)) + ' ' + R$(y)).join(', ') + '; entrou ' + R$(resumo(T, k).ent)); }
+    const Qm = consumo(T, m), den = A.cats.map(([c]) => [c, itensDe(Qm, c)]).filter(x => x[1].length > 1); if (den.length) l.push('', 'O QUE COMPÕE CADA CATEGORIA NESTE MÊS:', ...den.map(([c, i]) => `- ${limpo(nomeCat(c))}: ` + i.slice(0, 8).map(x => (limpo(x.nome) || 'sem descrição') + ' ' + R$(x.v)).join(', ')));
     const lim = Object.values(T.ajustes).filter(a => a.id.startsWith('lim-') && a.v); if (lim.length) l.push('', 'LIMITES MENSAIS: ' + lim.map(a => limpo(nomeCat(a.id.slice(4))) + ' ' + R$(a.v)).join(', '));
     const Z = patrimonio(T, h); if (Z.metas.length) l.push('', 'METAS (nome; guardado; alvo; até):', ...Z.metas.map(a => `- ${limpo(a.nome)}; ${R$(a.v)}; ${R$(a.alvo)}; ${a.ate || 'sem data'}${porMes(a, h) ? '; precisa guardar ' + R$(porMes(a, h)) + ' por mês' : ''}`));
     if (Z.itens.length) l.push('', 'O QUE TEM E O QUE DEVE, FORA DO SALDO:', ...Z.itens.map(a => `- ${limpo(a.nome)}; ${a.tipo === 'divida' ? 'dívida' : a.tipo}; ${R$(a.v)}`));
@@ -246,6 +250,6 @@ const Calc = (() => {
     const g = Object.values(T.movs).filter(x => !x.rec && !x.ent && x.data.slice(0, 7) === m).sort((a, b) => b.valor - a.valor).slice(0, 15); if (g.length) l.push('', 'MAIORES GASTOS DO DIA A DIA NESTE MÊS:', ...g.map(x => `- ${x.data.slice(8)}/${x.data.slice(5, 7)}; ${limpo(x.desc) || limpo(nomeCat(x.cat))}; ${limpo(nomeCat(x.cat))}; ${R$(x.valor)}${cartao(T, x.via) ? '; cartão' : ''}`));
     return l.join('\n');
   }
-  return { extrato, confere, suspeitas, novasAss, patrimonio, porMes, fechamento, agenda, longe, centavos, analise, dossie, consumo, saldo, projecao, entende, adivinha, sem, mi, ms, soma, dias, data, hoje, fim, ocorre, base, pago, ultimos, esperado, cartao, fatura, mesDe, mensal, itensCartao, resumo };
+  return { chave, itensDe, extrato, confere, suspeitas, novasAss, patrimonio, porMes, fechamento, agenda, longe, centavos, analise, dossie, consumo, saldo, projecao, entende, adivinha, sem, mi, ms, soma, dias, data, hoje, fim, ocorre, base, pago, ultimos, esperado, cartao, fatura, mesDe, mensal, itensCartao, resumo };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
