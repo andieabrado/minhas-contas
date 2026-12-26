@@ -199,14 +199,58 @@ const Calc = (() => {
     if (!cru.length) return null; const vez = {};
     return { cartao: cc, itens: cru.map(([d, t, v, f]) => { const k = f ? 'f' + f + d + v : d + v + sem(t), n = vez[k] = (vez[k] || 0) + 1; return { id: 'x-' + marca(k + '#' + n), data: d, desc: enxuga(t), cru: String(t).slice(0, 120), valor: Math.abs(v), ent: v > 0 ? 1 : 0 }; }).sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : 0) };
   }
+  // ---------- Avisos do celular: um atalho junta o texto das notificações num arquivo
+  const MESES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  function quando(t, h) {   // acha data e hora no texto; devolve também o que casou, para sair do nome
+    let d = '', hr = '', m; const fora = [], q = sem(t);
+    if ((m = q.match(/\b(\d{4})-(\d\d)-(\d\d)/))) d = dataDe(m[0]);
+    else if ((m = q.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d\d))?\b/))) { d = dataDe(m[1] + '/' + m[2] + '/' + (m[3] || h.slice(0, 4))); if (!m[3] && d > h) d = dataDe(m[1] + '/' + m[2] + '/' + (h.slice(0, 4) - 1)); }
+    else if ((m = q.match(/\b(\d{1,2})(?:º)? (?:de )?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?: (?:de )?(\d{4}))?/))) d = dataDe(m[1] + '/' + (MESES3.indexOf(m[2]) + 1) + '/' + (m[3] || h.slice(0, 4)));
+    if (d) fora.push(t.substr(m.index, m[0].length));
+    if ((m = q.match(/\b([01]?\d|2[0-3])[:h]([0-5]\d)(?::[0-5]\d)?h?\b/))) { hr = p2(+m[1]) + ':' + m[2]; fora.push(t.substr(m.index, m[0].length)); }
+    return { d, hr, fora };
+  }
+  const CHAVE = /^(?:#|o |a |seu |sua |um |uma |conta|cart[aã]o|cr[eé]dito|d[eé]bito|dia\b|valor|app\b|aplicativo|pix\b|compra|transfer|pagamento|final|r\$|\d+\s*(?:x|vezes)\b|\d{1,4}$|ita[uú]\b|ifood benef|minutos|instantes|acordo|hoje|ontem|voc[eê]|limite|saldo|benef|refei|aliment|moment|at[eé]|caso|breve)/i;
+  function quem(t, ent) {
+    const fim = /(?:\s+(?:foi|no valor|na conta|na sua|no seu|no cart|com o? ?(?:seu|cart)|usando|via|por meio|pelo|pela|realizad\S*|aprovad\S*|efetuad\S*|enviad\S*|recebid\S*|conclu\S*|[aà]s|dia|em \d|em$|de$|no$|na$|para$)(?=\s|$)|[,;|#\n!?]|\.(?=\s|$)|\s[-–—]\s).*$/is, acha = re => { for (const m of t.matchAll(re)) { const n = m[1].replace(fim, '').trim(); if (n.length > 1 && !CHAVE.test(n)) return n; } return ''; };
+    return acha(/(?:estabelecimento|loja|favorecido|destinat[aá]rio|pagador|remetente|local)\s*:?\s+(?=(.{2,80}))/gi) || (ent ? acha(/(?:^|[.!:\n]\s*)([^.!:\n]{2,60}?) (?:te |lhe )?(?:enviou|mandou|transferiu|fez)(?=\s)/gi) || acha(/(?:\bde|\bpor)\s+(?=(.{2,80}))/gi) : acha(/(?:\bpara|\bem|\bno|\bna)\s+(?=(.{2,80}))/gi) || acha(/\b(?:de|a|ao)\s+(?=(.{2,80}))/gi));
+  }
+  // cada aviso vira { id, data, hora, desc, valor, ent, via, cru, st, cat }; sem = avisos sem valor nenhum
+  function avisos(T, txt, h) {
+    const l = [], pula = [], vez = {}, junto = txt.includes('@@'), ps = (junto ? txt.split('@@').slice(1) : txt.split(/\r?\n(?:\s*\r?\n)*/)).map(x => x.replace(/\ufeff/g, '').replace(/[\u00a0\u202f]/g, ' ').trim()).filter(Boolean);
+    const cs = Object.values(T.contas).filter(c => c.tipo === 'cartao' && !(c.fim && c.fim < h.slice(0, 7))), vs = Object.values(T.contas).filter(c => c.tipo === 'vale' && !(c.fim && c.fim < h.slice(0, 7)));
+    for (const p of ps) {
+      const cab = junto ? (p.match(/^\s*(ita[uú](?: cart[oõ]es)?|ifood(?: benef[ií]cios)?)(?=[\s|:,-]|$)[\s|:,-]*/i) || [''])[0] : '', app = sem(cab), corpo = p.slice(cab.length), q = quando(corpo, h); let t = corpo; q.fora.forEach(x => { t = t.replace(x, ' '); }); t = t.replace(/^[\s,|-]*(?:[aà]s(?=\s))?[\s,|-]*/i, ''); t = t.replace(/[ \t]+/g, ' ').trim();
+      const vals = [...t.matchAll(/([^.!?;\n]{0,28})R\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?/gi)].map(m => ({ a: sem(m[1]), v: +m[2].replace(/\./g, '') * 100 + (m[3] ? +m[3].padEnd(2, '0') : 0) })).filter(x => x.v), val = vals.find(x => !/limite|saldo|disponivel|restam|resta /.test(x.a)); if (!val) { pula.push(t); continue; }
+      const n = sem(t), est = /estorn|reembols|devolvid|devolucao/.test(n), ent = est || /\brecebeu\b|\brecebid[oa]\b|creditad|deposit|\bcaiu\b|\bentrou\b|(te|lhe) (enviou|mandou|transferiu)|enviou .*(para voce|pra voce)/.test(n) ? 1 : 0, ifood = /ifood/.test(app) || !app && /ifood benef|vale[- ](refei|alimen)/.test(n), pix = /\bpix\b|transferencia|\bted\b|\bboleto\b|debito/.test(n);
+      const cc = !ifood && !pix && /credito|cartao|compra|estorn/.test(n) || !ifood && /cartao de credito/.test(n), c = cs.length === 1 ? cs[0] : cs.find(x => n.includes(sem(x.nome))) || cs.find(x => /ita/.test(sem(x.nome))) || cs[0];
+      const via = ifood ? vs[0]?.id || '' : cc ? c?.id || '' : '', data = q.d && q.d <= h ? q.d : h, limpo = t.replace(/R\$\s*\d[\d.]*(?:,\d{1,2})?/gi, ' # ').replace(/cart[aã]o[^,.;\n]{0,30}?(?:final|terminad[oa] em|\*+)\s*\d{4}/gi, 'cartão').replace(/ +/g, ' ');
+      const nome = quem(limpo, ent), desc = nome ? enxuga(nome) : est ? 'Estorno' : pix ? ent ? 'Pix recebido' : 'Pix enviado' : ent ? 'Dinheiro recebido' : 'Compra', k = corpo.replace(/\s+/g, ' ') + app, z = vez[k] = (vez[k] || 0) + 1;
+      const x = { id: 'n-' + marca(k + '#' + z), data, hora: q.hr, semdata: q.d ? 0 : 1, desc, cru: t.slice(0, 220), valor: val.v, ent, via }; const px = n.match(/\b(\d{1,2}) ?(?:x|vezes|parcelas)\b/);
+      if (/nao (foi )?(autorizad|aprovad|realizad|conclu)|recusad|negad|agendad|tentativa|suspeit|oferta|emprestimo|pre-?aprovad|aproveite|ganhe|cupom|desconto de|ate r\$|fatura (fech|dispon|venc|de |no valor|do seu)|vence (hoje|amanha|em)|lembrete/.test(n)) x.st = 'fora';
+      else if (ifood && ent && !est) x.st = 'recarga'; else if ((ifood && !vs.length) || cc && !c) x.st = 'semvia'; else if (cc && !ent && px && +px[1] > 1) x.st = 'parc';
+      l.push(x);
+    }
+    // o mesmo gasto avisado por dois apps, quase no mesmo minuto
+    const min = x => x.hora ? new Date(x.data + 'T' + x.hora) / 6e4 : null;
+    l.forEach((x, i) => { if (!x.st && x.hora && l.slice(0, i).some(y => !y.st && y.valor === x.valor && y.ent === x.ent && y.data === x.data && y.hora && y.cru !== x.cru && Math.abs(min(y) - min(x)) <= 2)) x.st = 'dobro'; });
+    return { itens: casa(T, l), pula };
+  }
+  // compara com o que já existe, cada um no seu lugar: conta, cartão ou vale
+  function casa(T, l) {
+    const o = {}; for (const v of new Set(l.map(x => x.via))) for (const x of confere(T, l.filter(x => x.via === v && !x.st), v, 1)) o[x.id] = x.st === 'novo' && x.ent && x.via ? { ...x, st: 'est' } : x;
+    return l.map(x => o[x.id] || { ...x, cat: x.ent ? 'renda' : adivinha(T, x.desc) || 'outros' }).sort((a, b) => a.data + a.hora < b.data + b.hora ? 1 : -1);
+  }
+
   // compara o extrato com o que já existe: ja = repetido, conta = paga uma conta cadastrada, fora = não é gasto, novo
-  function confere(T, itens, via) {
+  const meioId = (T, id) => (cartao(T, id) || vale(T, id))?.id || '';
+  function confere(T, itens, via, aviso) {   // aviso: dois avisos iguais são duas compras, nunca a mesma
     const usados = new Set(), movs = Object.values(T.movs).filter(x => !x.pula && !x.esp && !x.fora && !vale(T, x.rec)), espera = pendentes(T), pagas = new Set(), nome = (a, b) => { a = sem(a); b = sem(b); return a.length > 2 && b.length > 2 && (a.includes(b) || b.includes(a)); };
     return itens.map(i => {
       const r = { ...i, st: 'novo', cat: i.ent ? 'renda' : adivinha(T, i.desc) || 'outros' }, t = sem(i.cru || i.desc);
-      const par = T.movs[i.id] || movs.filter(x => !usados.has(x.id) && !x.id.startsWith('x-') && x.valor === i.valor && !!x.ent === !!i.ent && longe(x.data, i.data) <= 3 && (x.rec || (cartao(T, x.via)?.id || '') === via)).sort((a, b) => longe(a.data, i.data) - longe(b.data, i.data))[0];
+      const par = T.movs[i.id] || movs.filter(x => !usados.has(x.id) && !x.id.startsWith('x-') && !(aviso && x.id.startsWith('n-')) && x.valor === i.valor && !!x.ent === !!i.ent && longe(x.data, i.data) <= 3 && (x.rec || meioId(T, x.via) === via)).sort((a, b) => longe(a.data, i.data) - longe(b.data, i.data))[0];
       if (par && !usados.has(par.id)) { usados.add(par.id); return { ...r, st: 'ja' }; }
-      if (i.ent) { const e = espera.find(p => !usados.has(p.x.id) && p.v === i.valor && p.data <= i.data && longe(p.data, i.data) <= 60 && (p.k === 'ent' ? !via : (cartao(T, p.x.via)?.id || '') === via && !vale(T, p.x.via))); if (e) { usados.add(e.x.id); return { ...r, st: e.k === 'ent' ? 'caiu' : 'volta', mid: e.x.id }; } }
+      if (i.ent) { const e = espera.find(p => !usados.has(p.x.id) && p.v === i.valor && p.data <= i.data && longe(p.data, i.data) <= 60 && (p.k === 'ent' ? !via : meioId(T, p.x.via) === via)); if (e) { usados.add(e.x.id); return { ...r, st: e.k === 'ent' ? 'caiu' : 'volta', mid: e.x.id }; } }
       if (/fatura|pagamento recebido|pagto cartao|pag(amento|to)? (de |do )?cartao/.test(t)) {
         const cs = Object.values(T.contas).filter(c => c.tipo === 'cartao'), m = i.data.slice(0, 7);
         if (!via && !i.ent && cs.length === 1 && !pago(T, cs[0], m) && !pagas.has(cs[0].id + m)) { pagas.add(cs[0].id + m); return { ...r, st: 'conta', rid: cs[0].id, comp: m }; } return { ...r, st: 'fora' };
@@ -303,6 +347,6 @@ const Calc = (() => {
     const g = Object.values(T.movs).filter(x => !x.rec && !x.ent && x.data.slice(0, 7) === m).sort((a, b) => b.valor - a.valor).slice(0, 15); if (g.length) l.push('', 'MAIORES GASTOS DO DIA A DIA NESTE MÊS:', ...g.map(x => `- ${x.data.slice(8)}/${x.data.slice(5, 7)}; ${limpo(x.desc) || limpo(nomeCat(x.cat))}; ${limpo(nomeCat(x.cat))}; ${R$(x.valor)}${cartao(T, x.via) ? '; cartão' : ''}`));
     return l.join('\n');
   }
-  return { vale, noCaixa, volta, liq, esperaVolta, saldoVale, comeco, pendentes, azul, fechados, fonteDe, entradas, chave, itensDe, extrato, confere, suspeitas, novasAss, patrimonio, porMes, fechamento, agenda, longe, centavos, analise, dossie, consumo, saldo, projecao, entende, adivinha, sem, mi, ms, soma, dias, data, hoje, fim, ocorre, base, pago, ultimos, esperado, cartao, fatura, mesDe, mensal, itensCartao, resumo };
+  return { vale, noCaixa, volta, liq, esperaVolta, saldoVale, comeco, pendentes, azul, fechados, fonteDe, entradas, chave, itensDe, extrato, avisos, casa, confere, suspeitas, novasAss, patrimonio, porMes, fechamento, agenda, longe, centavos, analise, dossie, consumo, saldo, projecao, entende, adivinha, sem, mi, ms, soma, dias, data, hoje, fim, ocorre, base, pago, ultimos, esperado, cartao, fatura, mesDe, mensal, itensCartao, resumo };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;
