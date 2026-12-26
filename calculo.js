@@ -66,13 +66,13 @@ const Calc = (() => {
   // Quanto a pessoa gastou no mês, pela data da compra (cartão incluído). Contas ainda não pagas entram como previstas.
   function consumo(T, m) {
     // itens: o que compõe cada categoria, uma entrada por conta (pelo id) ou por descrição de gasto avulso
-    const R = { tot: 0, vir: 0, cats: {}, itens: {} }, por = (c, v, vir, k, nome, conta) => { R.tot += v; if (vir) R.vir += v; R.cats[c] = (R.cats[c] || 0) + v; const i = (R.itens[c] ||= {})[k] ||= { k, nome, conta, v: 0, vir: 0, n: 0 }; i.v += v; i.n++; if (vir) i.vir += v; };
+    const R = { tot: 0, vir: 0, cats: {}, itens: {} }, por = (c, v, vir, k, nome, conta, mov) => { R.tot += v; if (vir) R.vir += v; R.cats[c] = (R.cats[c] || 0) + v; const i = (R.itens[c] ||= {})[k] ||= { k, nome, conta, v: 0, vir: 0, n: 0 }; if (mov) i.mov = mov; i.v += v; i.n++; if (vir) i.vir += v; };
     for (const l of resumo(T, m).linhas) { if (l.r.tipo === 'renda' || l.p?.pula) continue; if (l.itens) { if (l.v > l.lanc) por('cartao', l.v - l.lanc, !l.p, 'c:' + l.r.id, l.r.nome, l.r.id); } else por(l.r.cat, l.v, !l.p, 'c:' + l.r.id, l.r.nome, l.r.id); }
     for (const r of Object.values(T.contas)) if (cartao(T, r.via) && r.tipo !== 'renda' && r.tipo !== 'cartao' && ocorre(r, m)) por(r.cat, base(r, m), data(m, r.dia) > hoje(), 'c:' + r.id, r.nome, r.id);
-    for (const x of Object.values(T.movs)) if (!x.ent && !x.pula && (x.rec ? !T.contas[x.rec] && x.comp === m : x.data.slice(0, 7) === m)) por(x.cat, x.valor, 0, chave(x), (x.desc || '').trim(), '');
+    for (const x of Object.values(T.movs)) if (!x.ent && !x.pula && (x.rec ? !T.contas[x.rec] && x.comp === m : x.data.slice(0, 7) === m)) por(x.cat, x.valor, 0, chave(x), (x.desc || '').trim(), '', x);
     return R;
   }
-  const chave = x => 'd:' + sem((x.desc || '').trim());
+  const chave = x => (x.desc || '').trim() ? 'd:' + sem(x.desc.trim()) : 'm:' + x.id;   // sem nome, cada gasto fica por si
   const itensDe = (Q, c) => Object.values(Q.itens[c] || {}).filter(i => i.v > 0).sort((a, b) => b.v - a.v);
 
   // Saldo: o valor que a pessoa informou, mais e menos o que mexeu no dinheiro depois disso
